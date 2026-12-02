@@ -3,7 +3,6 @@ counts =
   |> File.stream!()
   |> Stream.map(&String.trim/1)
   |> Stream.reject(fn line -> line == "" end)
-  |> Stream.reject(&(&1 == ""))
   |> Stream.map(&String.to_integer/1)
   |> Enum.frequencies()
 
