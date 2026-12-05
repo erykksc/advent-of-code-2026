@@ -4,45 +4,37 @@ defmodule Day05 do
   def parse(input) do
     input
     |> String.split()
-    |> Enum.map(fn btnStr ->
-      case String.replace(btnStr, ["[", "]"], "") do
-        "oct" ->
-          {
-            :oct,
-            fn curr ->
-              Integer.to_string(curr, 8)
-              |> String.to_integer()
-            end
-          }
-
-        "bksp" ->
-          {:bksp, fn curr -> div(curr, 10) end}
-
-        <<"*", a>> ->
-          {:multiply, fn curr -> curr * (a - ?0) end}
-
-        <<"/", a>> ->
-          {:divide, fn curr -> div(curr, a - ?0) end}
-
-        <<a::binary-size(1), "->", b::binary-size(1)>> ->
-          {
-            :replace,
-            fn curr ->
-              Integer.to_string(curr)
-              |> String.replace(a, b)
-              |> String.to_integer()
-            end
-          }
-
-        <<a>> ->
-          {
-            :append,
-            fn curr ->
-              curr * 10 + (a - ?0)
-            end
-          }
-      end
+    |> Enum.map(fn btn_str ->
+      btn_str
+      |> String.replace(["[", "]"], "")
+      |> parse_button()
     end)
+  end
+
+  defp parse_button("bksp"), do: {:bksp, fn curr -> div(curr, 10) end}
+  defp parse_button(<<"*", a>>), do: {:multiply, fn curr -> curr * (a - ?0) end}
+  defp parse_button(<<"/", a>>), do: {:divide, fn curr -> div(curr, a - ?0) end}
+  defp parse_button(<<a>>), do: {:append, fn curr -> curr * 10 + (a - ?0) end}
+
+  defp parse_button("oct") do
+    {
+      :oct,
+      fn curr ->
+        Integer.to_string(curr, 8)
+        |> String.to_integer()
+      end
+    }
+  end
+
+  defp parse_button(<<a::binary-size(1), "->", b::binary-size(1)>>) do
+    {
+      :replace,
+      fn curr ->
+        Integer.to_string(curr)
+        |> String.replace(a, b)
+        |> String.to_integer()
+      end
+    }
   end
 
   def solve_part_1(buttons) do
@@ -60,36 +52,30 @@ defmodule Day05 do
 
   def solve_part_2(buttons) do
     seen = MapSet.new([0])
-    new = MapSet.new([0])
+    frontier = MapSet.new([0])
 
-    {seen, _} = solve_part_2(buttons, seen, new)
+    seen = reachable(buttons, seen, frontier)
 
     Enum.sum(seen)
   end
 
-  def solve_part_2(buttons, seen, new) do
-    transformed =
-      Enum.flat_map(new, fn n ->
-        buttons
-        |> Enum.map(fn {_, btn_fn} -> btn_fn.(n) end)
-      end)
+  defp reachable(buttons, seen, frontier) do
+    next_frontier =
+      for n <- frontier,
+          {_, btn_fn} <- buttons,
+          result = btn_fn.(n),
+          result < 10_000,
+          not MapSet.member?(seen, result),
+          into: MapSet.new() do
+        result
+      end
 
-    new =
-      Enum.reduce(transformed, MapSet.new(), fn n, acc ->
-        if MapSet.member?(seen, n) or n >= 10000 do
-          acc
-        else
-          MapSet.put(acc, n)
-        end
-      end)
+    seen = MapSet.union(seen, next_frontier)
 
-    seen =
-      Enum.reduce(new, seen, fn n, acc -> MapSet.put(acc, n) end)
-
-    if MapSet.size(new) == 0 do
-      {seen, new}
+    if MapSet.size(next_frontier) == 0 do
+      seen
     else
-      solve_part_2(buttons, seen, new)
+      reachable(buttons, seen, next_frontier)
     end
   end
 end
