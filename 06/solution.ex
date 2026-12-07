@@ -58,18 +58,11 @@ defmodule Day06 do
     get_middle(connections, new_seen, MapSet.to_list(new_front))
   end
 
-  def solve_part_2(_connections, _dists, known_points, discovered_points, _search_for)
-      when map_size(discovered_points) == 0,
-      do: {nil, known_points}
+  def solve_part_2(_connections, _dists, known_points, [], _search_for), do: {nil, known_points}
 
-  def solve_part_2(connections, dists, known_points, discovered_points, search_for) do
-    # spread the distant to this point to every unknown point
-    new_dists =
-      for {id, {_x, _y}} <- discovered_points,
-          reduce: dists do
-        acc ->
-          spread_dist(connections, known_points, acc, id, 0, MapSet.new([id]), [id])
-      end
+  # spread the distant to this point to every unknown point
+  def solve_part_2(connections, dists, known_points, [id | rest], search_for) do
+    new_dists = spread_dist(connections, known_points, dists, id, 0, MapSet.new([id]), [id])
 
     # find new points by checking every unknown point
     # whether it can be solved using the new info
@@ -88,10 +81,10 @@ defmodule Day06 do
             {x + y, x - y, distance}
           end
 
-        umin = points |> Enum.map(fn {u, v, d} -> u - d end) |> Enum.max()
-        umax = points |> Enum.map(fn {u, v, d} -> u + d end) |> Enum.min()
-        vmin = points |> Enum.map(fn {u, v, d} -> v - d end) |> Enum.max()
-        vmax = points |> Enum.map(fn {u, v, d} -> v + d end) |> Enum.min()
+        umin = points |> Enum.map(fn {u, _v, d} -> u - d end) |> Enum.max()
+        umax = points |> Enum.map(fn {u, _v, d} -> u + d end) |> Enum.min()
+        vmin = points |> Enum.map(fn {_u, v, d} -> v - d end) |> Enum.max()
+        vmax = points |> Enum.map(fn {_u, v, d} -> v + d end) |> Enum.min()
 
         valid =
           for u <- MapSet.new([umin, umax]),
@@ -125,11 +118,17 @@ defmodule Day06 do
       Map.get(new_known_points, search_for)
     else
       # recursive
-      solve_part_2(connections, new_dists, new_known_points, new_discovered_points, search_for)
+      solve_part_2(
+        connections,
+        new_dists,
+        new_known_points,
+        Map.keys(new_discovered_points) ++ rest,
+        search_for
+      )
     end
   end
 
-  defp spread_dist(connections, known_points, dists, id, dist, seen, []), do: dists
+  defp spread_dist(_connections, _known_points, dists, _id, _dist, _seen, []), do: dists
 
   defp spread_dist(connections, known_points, dists, id, dist, seen, front) do
     new_dists =
@@ -188,7 +187,7 @@ example_coords = %{
   3 => {12, 20}
 }
 
-assert Day06.solve_part_2(example_connections, %{}, example_coords, example_coords, 7)
+assert Day06.solve_part_2(example_connections, %{}, example_coords, Map.keys(example_coords), 7)
        |> IO.inspect(label: "answer") == {12, 22}
 
 coords = %{
@@ -197,5 +196,5 @@ coords = %{
   3 => {56, 35}
 }
 
-Day06.solve_part_2(connections, %{}, coords, coords, 2026)
+Day06.solve_part_2(connections, %{}, coords, Map.keys(coords), 2026)
 |> IO.inspect(label: "solution part 2")
