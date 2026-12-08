@@ -112,6 +112,20 @@ defmodule Day07 do
       (get-value (#{target_location}_x #{target_location}_y))
       """
   end
+
+  def find_z3(instructions, target_location) do
+    z3_script = Day07.translate_to_z3(instructions, target_location)
+
+    File.write!("/tmp/problem.smt2", z3_script)
+    {output, 0} = System.cmd("z3", ["/tmp/problem.smt2"])
+
+    [x_str, y_str] =
+      String.replace(output, ~r/[^\d ]/, "")
+      |> String.trim()
+      |> String.split()
+
+    {String.to_integer(x_str), String.to_integer(y_str)}
+  end
 end
 
 example_input = """
@@ -137,11 +151,7 @@ instr_map =
 Day07.find(instr_map, "SHOVEL")
 |> IO.inspect(label: "solution part 1")
 
-z3_script =
-  File.read!("input.txt")
-  |> Day07.parse_to_list()
-  |> Day07.translate_to_z3("X")
-
-File.write!("/tmp/problem.smt2", z3_script)
-{output, 0} = System.cmd("z3", ["/tmp/problem.smt2"])
-IO.inspect(output, label: "solution part 2")
+File.read!("input.txt")
+|> Day07.parse_to_list()
+|> Day07.find_z3("X")
+|> IO.inspect(label: "solution part 2")
