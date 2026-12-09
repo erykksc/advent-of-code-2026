@@ -52,79 +52,102 @@ defmodule Day09 do
     end
   end
 
-  defp can_connect?("|", :up), do: true
-  defp can_connect?("|", :down), do: true
-  defp can_connect?("|", _tile_direction), do: false
+  defp connectable_directions("|"), do: [:up, :down]
+  defp connectable_directions("-"), do: [:left, :right]
+  defp connectable_directions("F"), do: [:down, :right]
+  defp connectable_directions("7"), do: [:left, :down]
+  defp connectable_directions("L"), do: [:up, :right]
+  defp connectable_directions("J"), do: [:left, :up]
+  defp connectable_directions("."), do: [:left, :up, :right, :down]
+  defp connectable_directions("#"), do: []
+  defp connectable_directions(_), do: []
 
-  defp can_connect?("-", :left), do: true
-  defp can_connect?("-", :right), do: true
-  defp can_connect?("-", _tile_direction), do: false
+  defp reverse(:left), do: :right
+  defp reverse(:right), do: :left
+  defp reverse(:up), do: :down
+  defp reverse(:down), do: :up
 
-  defp can_connect?("F", :left), do: true
-  defp can_connect?("F", :up), do: true
-  defp can_connect?("F", _tile_direction), do: false
+  @doc """
+  Returns possible traces in a specific cell
+  """
+  def possible_traces(grid, {row, col}) do
+    tile = Map.get(grid, {row, col})
+    traces = if tile == ".", do: ["|", "-", "F", "7", "L", "J"], else: []
 
-  defp can_connect?("7", :right), do: true
-  defp can_connect?("7", :up), do: true
-  defp can_connect?("7", _tile_direction), do: false
+    neighbors =
+      %{
+        :left => {row, col - 1},
+        :up => {row - 1, col},
+        :right => {row, col + 1},
+        :down => {row + 1, col}
+      }
 
-  defp can_connect?("L", :left), do: true
-  defp can_connect?("L", :down), do: true
-  defp can_connect?("L", _tile_direction), do: false
-
-  defp can_connect?("J", :right), do: true
-  defp can_connect?("J", :down), do: true
-  defp can_connect?("J", _tile_direction), do: false
-
-  defp can_connect?("#", _tile_direction), do: false
-
-  defp can_connect?(".", _tile_direction), do: true
-
-  defp deduce_trace(%{left: _, up: _}), do: "J"
-  defp deduce_trace(%{left: _, right: _}), do: "-"
-  defp deduce_trace(%{left: _, down: _}), do: "7"
-  defp deduce_trace(%{up: _, right: _}), do: "L"
-  defp deduce_trace(%{up: _, down: _}), do: "|"
-  defp deduce_trace(%{right: _, down: _}), do: "F"
-
-  def deduce(%{} = grid) do
-    # neighbor: {left, right, up, down}
-    # eliminate neighbors cells can't connect to
-    deduced_cells =
-      for {{row, col}, tile} <- grid,
-          tile == ".",
-          {direction_id, row_offset, col_offset} <-
-            [
-              {:left, 0, -1},
-              {:right, 0, 1},
-              {:up, -1, 0},
-              {:down, 1, 0}
-            ],
-          neighbor_key = {row + row_offset, col + col_offset},
-          Map.has_key?(grid, neighbor_key),
-          neighbor_tile = Map.get(grid, neighbor_key),
-          can_connect?(neighbor_tile, direction_id),
-          neighbor_map = %{direction_id => neighbor_tile},
-          reduce: %{} do
-        acc ->
-          Map.update(acc, {row, col}, neighbor_map, fn existing ->
-            Map.merge(existing, neighbor_map)
+    connectable_traces =
+      Enum.reduce(traces, [], fn trace, acc ->
+        is_possible? =
+          trace
+          |> connectable_directions()
+          |> Enum.all?(fn direction ->
+            # for every direction this trace would connect
+            # check if the neighbors would allow it
+            neighbor_pos = Map.get(neighbors, direction)
+            neighbor = Map.get(grid, neighbor_pos)
+            reverse(direction) in connectable_directions(neighbor)
           end)
-      end
-      |> Enum.reduce(%{}, fn {key, neighbors}, acc ->
-        specified_neighbors = Map.reject(neighbors, fn {_key, val} -> val == "." end)
 
-        if map_size(specified_neighbors) == 2 do
-          Map.put(acc, key, specified_neighbors)
+        if is_possible? do
+          [trace | acc]
         else
-          Map.put(acc, key, neighbors)
+          acc
         end
       end)
-      |> Map.filter(fn {_key, val} -> map_size(val) == 2 end)
-      |> Enum.reduce(%{}, fn {key, neighbors}, acc ->
-        Map.put(acc, key, deduce_trace(neighbors))
+
+    required_directions = required_directions(grid, {row, col})
+
+    Enum.filter(connectable_traces, fn trace ->
+      Enum.all?(required_directions, fn dir -> dir in connectable_directions(trace) end)
+    end)
+  end
+
+  @doc """
+  Returns a list of required connections for a specific cell
+  """
+  def required_directions(grid, {row, col}) do
+    neighbors =
+      %{
+        :left => {row, col - 1},
+        :up => {row - 1, col},
+        :right => {row, col + 1},
+        :down => {row + 1, col}
+      }
+
+    Enum.reduce(neighbors, [], fn {direction, neighbor_pos}, acc ->
+      neighbor_tile = Map.get(grid, neighbor_pos)
+
+      # check if it is a specific trace
+      if neighbor_tile && neighbor_tile != "." &&
+           reverse(direction) in connectable_directions(neighbor_tile) do
+        [direction | acc]
+      else
+        acc
+      end
+    end)
+  end
+
+  def deduce(%{} = grid) do
+    deduced_cells =
+      for {pos, tile} <- grid,
+          tile == ".",
+          reduce: %{} do
+        acc ->
+          traces = possible_traces(grid, pos)
+          Map.put(acc, pos, traces)
+      end
+      |> IO.inspect()
+      |> Map.filter(fn {_pos, possibilities} -> length(possibilities) == 1 end)
+      |> Enum.reduce(%{}, fn {pos, possibilities}, acc ->
+        Map.put(acc, pos, Enum.at(possibilities, 0))
       end)
-      |> IO.inspect(label: "deduce")
 
     if map_size(deduced_cells) > 0 do
       new_grid = Map.merge(grid, deduced_cells)
@@ -143,24 +166,15 @@ defmodule Day09 do
   defp base_price("#"), do: 0
   defp base_price("."), do: 0
 
+  def cost(%{} = grid) do
+    Enum.reduce(grid, 0, fn {{row, col}, tile}, total_cost ->
+      total_cost +
+        base_price(tile) * (1 + row + 1000 * col)
+    end)
+  end
+
   def cost(input) do
-    lines =
-      input
-      |> to_lines()
-      |> Enum.with_index()
-
-    {first_line, _idx} = Enum.at(lines, 0)
-
-    grid_width = byte_size(first_line)
-
-    for {line, row} <- lines,
-        col <- 0..(grid_width - 1),
-        tile = String.at(line, col),
-        reduce: 0 do
-      total_cost ->
-        total_cost +
-          base_price(tile) * (1 + row + 1000 * col)
-    end
+    input |> str_to_grid() |> cost()
   end
 end
 
@@ -221,9 +235,12 @@ solution =
 
 solution
 |> Day09.grid_to_str()
+|> IO.puts()
+
+solution
 |> Day09.cost()
 |> IO.inspect(label: "solution part 1")
 
-solution
-|> Day09.grid_to_str()
-|> IO.puts()
+# all_options 
+# filter out those that can't connect
+# ensure that those who are left over connect with the must connect fields
