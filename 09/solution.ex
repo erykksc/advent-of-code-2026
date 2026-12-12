@@ -8,8 +8,10 @@ defmodule Day09 do
     |> Enum.reject(&(&1 == ""))
   end
 
+  @doc """
+  Create a map {row, col} => symbol
+  """
   def str_to_grid(input) do
-    # create a map {row, col} => symbol
     lines =
       input
       |> to_lines()
@@ -20,9 +22,8 @@ defmodule Day09 do
     for {line, row} <- lines,
         col <- 0..(byte_size(first_line) - 1),
         tile = String.at(line, col),
-        reduce: %{} do
-      acc ->
-        Map.put(acc, {row, col}, tile)
+        into: %{} do
+      {{row, col}, tile}
     end
   end
 
@@ -39,16 +40,12 @@ defmodule Day09 do
 
     for row <- 0..height,
         col <- 0..(width + 1),
-        reduce: "" do
-      str ->
-        char =
-          if col == width + 1 do
-            "\n"
-          else
-            Map.get(grid, {row, col})
-          end
-
-        str <> char
+        into: "" do
+      if col == width + 1 do
+        "\n"
+      else
+        Map.fetch!(grid, {row, col})
+      end
     end
   end
 
@@ -148,29 +145,24 @@ defmodule Day09 do
     follow_trace(grid, start_pos, start_pos, came_from_direction, 0)
   end
 
+  def follow_trace(_grid, start_pos, pos, _came_from_direction, trace_length)
+      when pos == start_pos and trace_length > 0 do
+    {start_pos, trace_length}
+  end
+
   def follow_trace(grid, start_pos, pos, came_from_direction, trace_length) do
-    cond do
-      start_pos == pos && trace_length > 0 ->
-        {start_pos, trace_length}
+    case Map.get(grid, pos) do
+      tile when tile not in [nil, ".", "#"] ->
+        # to not go back and forth
+        next_dir =
+          Enum.find(connectable_directions(tile), fn dir -> dir != came_from_direction end)
 
-      true ->
-        case Map.get(grid, pos) do
-          tile when tile not in [nil, ".", "#"] ->
-            # landed on a trace, follow it until "."
+        next_pos = translate_pos(pos, next_dir)
 
-            next_pos_dir =
-              connectable_directions(tile)
-              # to not go back and forth
-              |> Enum.reject(&(&1 == came_from_direction))
-              |> Enum.at(0)
+        follow_trace(grid, start_pos, next_pos, reverse(next_dir), trace_length + 1)
 
-            next_pos = translate_pos(pos, next_pos_dir)
-
-            follow_trace(grid, start_pos, next_pos, reverse(next_pos_dir), trace_length + 1)
-
-          _ ->
-            {pos, trace_length}
-        end
+      _ ->
+        {pos, trace_length}
     end
   end
 
@@ -182,9 +174,7 @@ defmodule Day09 do
     deduced_cells =
       for pos <- to_check,
           Map.get(grid, pos) == ".",
-          traces = possible_traces(grid, pos),
-          length(traces) == 1,
-          trace = Enum.at(traces, 0),
+          [trace] <- [possible_traces(grid, pos)],
           into: %{} do
         {pos, trace}
       end
@@ -225,9 +215,10 @@ defmodule Day09 do
                     after_elimination =
                       Enum.reject(traces, fn trace ->
                         trace_dir =
-                          connectable_directions(trace)
-                          |> Enum.reject(&(&1 == only_req_dir))
-                          |> Enum.at(0)
+                          Enum.find(
+                            connectable_directions(trace),
+                            &(&1 != only_req_dir)
+                          )
 
                         translate_pos(pos, trace_dir) ==
                           trace_exit
