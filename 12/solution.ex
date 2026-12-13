@@ -63,26 +63,6 @@ defmodule Day12 do
     Map.fetch!(rooms, "T") |> elem(0) |> grid_size()
   end
 
-  def expand(%{} = input, %{} = rooms, :recursive) do
-    expand(input, rooms, 0)
-  end
-
-  def expand(%{} = input, %{} = rooms, :mundane) do
-    expand(input, rooms, 1)
-  end
-
-  def expand(%{} = input, %{} = rooms, room_elem_idx) do
-    n = rooms_n(rooms)
-
-    for {{row, col}, tile} <- input,
-        grid = Map.fetch!(rooms, tile) |> elem(room_elem_idx),
-        {{rrow, rcol}, rtile} <- grid,
-        reduce: %{} do
-      acc ->
-        Map.put(acc, {rrow + row * n, rcol + col * n}, rtile)
-    end
-  end
-
   def cost_map(%{} = dp, %{} = rooms, n, room_name, expansions) when expansions == 0 do
     find_entrence = fn side ->
       case side do
@@ -323,45 +303,6 @@ assert Map.has_key?(example_rooms, "t")
 assert Map.has_key?(example_rooms, "9")
 assert Map.has_key?(example_rooms, "2")
 
-assert Day12.expand(%{{0, 0} => "T"}, example_rooms, :recursive)
-       |> Day12.grid_to_str() == """
-       92tt9
-       2929t
-       TTt2T
-       ttt29
-       99t9t
-       """
-
-assert Day12.expand(%{{0, 0} => "T"}, example_rooms, :recursive)
-       |> Day12.expand(example_rooms, :mundane)
-       |> Day12.grid_to_str() == """
-       ##.####.####.####.####.##
-       ###.##..####..###..####.#
-       ..#....#....#....#....#..
-       #.#####..##..###..###.###
-       ##.####.####.####.####.##
-       ##.####.####.####.####.##
-       #..#####.##..#####.###..#
-       ..#....#....#....#....#..
-       ##..##.#####..##.####..##
-       ##.####.####.####.####.##
-       ##.####.####.####.####.##
-       ##..###..###..##..####..#
-       ..#....#....#....#....#..
-       #...##...##..####..##...#
-       ##.####.####.####.####.##
-       ##.####.####.####.####.##
-       ##..###..###..##..#####.#
-       ..#....#....#....#....#..
-       #..###..###..####..##.###
-       ##.####.####.####.####.##
-       ##.####.####.####.####.##
-       ###.####.###..####.###..#
-       ..#....#....#....#....#..
-       #.####.####..###.####..##
-       ##.####.####.####.####.##
-       """
-
 assert Day12.cost_map(%{}, example_rooms, example_n, "T", 1)
        |> elem(0)
        |> Map.get({:left, :right}) == 40
@@ -380,14 +321,3 @@ Day12.cost_map(%{}, rooms, n, "T", 9)
 |> elem(0)
 |> Map.get({:left, :right})
 |> IO.inspect(label: "solution part 1")
-
-# assert Day12.shortest_path(example_rooms, 1) == 40
-
-# Day12.expand(%{{0, 0} => "T"}, example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive)
-# |> Day12.expand(example_rooms, :recursive) |> Day12.expand(example_rooms, :mundane)
